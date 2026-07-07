@@ -1,0 +1,4 @@
+# Shared documents are private and time-limited — keep them out of search indexes.
+User-agent: *
+Disallow: /share/
+Disallow: /api/
