@@ -8,23 +8,23 @@ import type { ShareDocument, ShareMetadata, ShareStatus } from './types';
  *  SUPABASE ADAPTER  —  the ONLY place that knows your backend's shape.
  * =============================================================================
  *
- *  TOKEN MIGRATION: public share links use the opaque `token`
- *  (e.g. c9f1f8614fba), NOT the internal `share_id` (share_218c...). Every
- *  lookup below sends the token to the edge functions as `?token=`.
+ *  Single Edge Function named `share`. The public token (e.g. c9f1f8614fba) or
+ *  the internal share_id both resolve to the same row server-side. The token is
+ *  a PATH SEGMENT (not a query param), and JSON is negotiated with ?format=json.
  *
- *  This is the single integration seam. If your edge function expects a
- *  different key or a path segment, change it HERE (see the two ⬇ TOKEN lines).
+ *  This is the single integration seam. Contract (matches functions/share):
  *
- *  ASSUMPTIONS (adjust to match your real backend):
+ *  1. METADATA (JSON):
+ *       GET {SUPABASE_URL}/functions/v1/share/{token}?format=json
+ *       Headers: apikey + Authorization: Bearer <anon key>  (gateway routing)
+ *       → 200 {status:"active", count, expiresAt, documents:[{id:<index>,name,mime,...}]}
+ *         410 {status:"expired"|"revoked", message}
+ *         404 {status:"not_found", message}
+ *         500 {status:"error", message}
  *
- *  1. METADATA ENDPOINT (returns JSON):
- *       GET {SUPABASE_URL}/functions/v1/{SHARE_METADATA_FUNCTION}?token=<token>
- *       Headers: apikey + Authorization: Bearer <anon key>
- *     A 404 (or {status:"not_found"}) is treated as NOT FOUND.
- *
- *  2. FILE PROXY ENDPOINT (streams bytes, no signed URL exposed):
- *       GET {SUPABASE_URL}/functions/v1/{SHARE_FILE_FUNCTION}
- *             ?token=<token>&documentId=<id>&download=<0|1>
+ *  2. FILE PROXY (streams bytes, no signed URL exposed):
+ *       GET {SUPABASE_URL}/functions/v1/share/{token}/file/{index}?mode=view|download
+ *       (files are addressed by their POSITION INDEX in the share, not a UUID)
  * =============================================================================
  */
 
@@ -35,14 +35,21 @@ interface FetchResult {
 /** Fetch + normalize share metadata by TOKEN. Runs server-side only. */
 export async function fetchShareMetadata(token: string): Promise<FetchResult> {
   const cfg = getServerConfig();
-  const url = new URL(`${cfg.functionsBase}/${cfg.metadataFunction}`);
-  url.searchParams.set('token', token); // ⬅ TOKEN: metadata lookup key
+  // The `share` Edge Function reads the identifier from the URL PATH
+  // (/share/{token}) — NOT a query param — and returns JSON when asked via
+  // ?format=json (or Accept: application/json).
+  const url = new URL(
+    `${cfg.functionsBase}/${cfg.shareFunction}/${encodeURIComponent(token)}`,
+  );
+  url.searchParams.set('format', 'json');
 
   let res: Response;
   try {
     res = await fetch(url.toString(), {
       method: 'GET',
       headers: {
+        // apikey is required by the /functions/v1 API gateway to route the
+        // request (the function itself is deployed --no-verify-jwt).
         apikey: cfg.supabaseAnonKey,
         Authorization: `Bearer ${cfg.supabaseAnonKey}`,
         Accept: 'application/json',
@@ -54,42 +61,50 @@ export async function fetchShareMetadata(token: string): Promise<FetchResult> {
     throw new BackendError('Unable to reach the sharing service.', 502, err);
   }
 
-  if (res.status === 404) {
-    return { metadata: emptyShare(token, 'not_found') };
-  }
-
-  if (!res.ok) {
-    throw new BackendError(
-      `Sharing service returned ${res.status}.`,
-      res.status >= 500 ? 502 : res.status,
-    );
-  }
-
-  let raw: unknown;
+  // The Edge Function ALWAYS returns a JSON body carrying a `status` field, on
+  // every terminal state: 200 active, 410 expired/revoked, 404 not_found,
+  // 500 error. So read the body and let `status` drive the outcome — do NOT
+  // bail on !res.ok (that would turn a valid 410 "expired" into an error).
+  let raw: unknown = null;
   try {
     raw = await res.json();
-  } catch (err) {
-    throw new BackendError('Sharing service returned a malformed response.', 502, err);
+  } catch {
+    raw = null;
   }
 
-  return { metadata: normalizeShare(token, raw) };
+  if (raw && typeof raw === 'object') {
+    const status = String((raw as Record<string, unknown>).status ?? '').toLowerCase();
+    if (status === 'error') {
+      throw new BackendError('Sharing service reported an error.', 502);
+    }
+    return { metadata: normalizeShare(token, raw) };
+  }
+
+  // No parseable JSON body — infer from the HTTP status.
+  if (res.status === 404) return { metadata: emptyShare(token, 'not_found') };
+  throw new BackendError(`Sharing service returned ${res.status}.`, 502);
 }
 
 /**
  * Build the upstream request used to stream a document through our proxy.
  * The signed URL / bucket path lives entirely inside the Supabase function;
- * only `token` + `documentId` cross the wire from us.
+ * only `token` + the document POSITION INDEX cross the wire from us.
+ *
+ * The Edge Function serves files at /share/{token}/file/{index}?mode=view|download
+ * — the file handle is the document's POSITION in the share (0,1,2…), which is
+ * exactly what the metadata JSON returns as each document's `id`.
  */
 export function buildFileProxyRequest(
   token: string,
-  documentId: string,
+  handle: string,
   download: boolean,
 ): { url: string; headers: Record<string, string> } {
   const cfg = getServerConfig();
-  const url = new URL(`${cfg.functionsBase}/${cfg.fileFunction}`);
-  url.searchParams.set('token', token); // ⬅ TOKEN: file-proxy lookup key
-  url.searchParams.set('documentId', documentId);
-  url.searchParams.set('download', download ? '1' : '0');
+  const url = new URL(
+    `${cfg.functionsBase}/${cfg.shareFunction}/${encodeURIComponent(token)}` +
+      `/file/${encodeURIComponent(handle)}`,
+  );
+  url.searchParams.set('mode', download ? 'download' : 'view');
   return {
     url: url.toString(),
     headers: {
@@ -141,7 +156,7 @@ function normalizeDocument(raw: unknown): ShareDocument {
     name:
       pickString(d, ['name', 'filename', 'file_name', 'fileName', 'title', 'originalName']) ??
       'Document',
-    mimeType: pickString(d, ['mimeType', 'mime_type', 'contentType', 'content_type', 'type']),
+    mimeType: pickString(d, ['mimeType', 'mime_type', 'contentType', 'content_type', 'mime', 'type']),
     sizeBytes: pickNumber(d, ['sizeBytes', 'size_bytes', 'size', 'file_size', 'bytes']),
   };
 }

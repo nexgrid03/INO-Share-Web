@@ -29,8 +29,10 @@ export function getServerConfig() {
   return {
     supabaseUrl,
     supabaseAnonKey: requireEnv('SUPABASE_ANON_KEY'),
-    metadataFunction: process.env.SHARE_METADATA_FUNCTION || 'share-metadata',
-    fileFunction: process.env.SHARE_FILE_FUNCTION || 'share-file',
+    // Single Edge Function named `share`. Metadata lives at /share/{token} and
+    // files at /share/{token}/file/{index} — the token is a PATH segment, and
+    // JSON is negotiated with ?format=json.
+    shareFunction: process.env.SHARE_FUNCTION || 'share',
     functionsBase: `${supabaseUrl}/functions/v1`,
   };
 }
