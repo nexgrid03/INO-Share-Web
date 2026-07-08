@@ -47,13 +47,9 @@ export async function fetchShareMetadata(token: string): Promise<FetchResult> {
   try {
     res = await fetch(url.toString(), {
       method: 'GET',
-      headers: {
-        // apikey is required by the /functions/v1 API gateway to route the
-        // request (the function itself is deployed --no-verify-jwt).
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-        Accept: 'application/json',
-      },
+      // Auth is OPTIONAL (the function is --no-verify-jwt). Send apikey only if
+      // an anon key is configured — the call succeeds either way.
+      headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
       // Never cache — share state is time-sensitive (may expire / be revoked).
       cache: 'no-store',
     });
@@ -107,11 +103,15 @@ export function buildFileProxyRequest(
   url.searchParams.set('mode', download ? 'download' : 'view');
   return {
     url: url.toString(),
-    headers: {
-      apikey: cfg.supabaseAnonKey,
-      Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-    },
+    headers: authHeaders(cfg.supabaseAnonKey),
   };
+}
+
+/** apikey + Bearer headers, only when an anon key is configured (the `share`
+ *  function is public/--no-verify-jwt, so these are optional). */
+function authHeaders(anonKey: string): Record<string, string> {
+  if (!anonKey) return {};
+  return { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
 }
 
 // ---------------------------------------------------------------------------

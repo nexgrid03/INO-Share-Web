@@ -20,30 +20,34 @@ export function shareUrl(token: string): string {
   return `${publicConfig.shareBaseUrl}/s/${encodeURIComponent(token)}`;
 }
 
+/** Fallback Supabase Functions host for the INO project. This is a PUBLIC value
+ *  (project refs ship in every client) — NOT a secret. It is only used when no
+ *  SUPABASE_FUNCTIONS_URL / SUPABASE_URL env var is configured, so production
+ *  works even before env vars are set in Vercel. Override via env in any other
+ *  environment. */
+const DEFAULT_FUNCTIONS_URL = 'https://ilfzppryyojoponkomrw.functions.supabase.co';
+
 /**
  * Server-only config. MUST only be called from route handlers / server code.
- * Throws if a required variable is missing so misconfiguration fails loudly.
+ *
+ * The `share` Edge Function is deployed `--no-verify-jwt`, so the anon key is
+ * OPTIONAL — the call works without it. We never throw here: a misconfigured
+ * env should degrade to the public default, not 502 every request.
  */
 export function getServerConfig() {
-  const supabaseUrl = requireEnv('SUPABASE_URL').replace(/\/$/, '');
-  return {
-    supabaseUrl,
-    supabaseAnonKey: requireEnv('SUPABASE_ANON_KEY'),
-    // Single Edge Function named `share`. Metadata lives at /share/{token} and
-    // files at /share/{token}/file/{index} — the token is a PATH segment, and
-    // JSON is negotiated with ?format=json.
-    shareFunction: process.env.SHARE_FUNCTION || 'share',
-    functionsBase: `${supabaseUrl}/functions/v1`,
-  };
-}
+  // Precedence: explicit functions URL → derived from SUPABASE_URL → default.
+  const explicitFunctionsUrl = process.env.SUPABASE_FUNCTIONS_URL?.replace(/\/$/, '');
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  const functionsBase =
+    explicitFunctionsUrl ||
+    (supabaseUrl ? `${supabaseUrl}/functions/v1` : DEFAULT_FUNCTIONS_URL);
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `Missing required environment variable "${name}". ` +
-        `Set it in .env.local (local) and in Vercel → Settings → Environment Variables.`,
-    );
-  }
-  return value;
+  return {
+    functionsBase,
+    // Optional — only sent as apikey/Authorization when present.
+    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '',
+    // Single Edge Function named `share`. Metadata at /share/{token}, files at
+    // /share/{token}/file/{index} — token is a PATH segment; JSON via ?format=json.
+    shareFunction: process.env.SHARE_FUNCTION || 'share',
+  };
 }
