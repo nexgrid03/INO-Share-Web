@@ -8,34 +8,23 @@ import type { ShareDocument, ShareMetadata, ShareStatus } from './types';
  *  SUPABASE ADAPTER  —  the ONLY place that knows your backend's shape.
  * =============================================================================
  *
- *  This is the single integration seam. If your existing edge function returns
- *  a different JSON shape, you only need to edit `normalizeShare()` below — the
- *  rest of the app is decoupled from the backend.
+ *  TOKEN MIGRATION: public share links use the opaque `token`
+ *  (e.g. c9f1f8614fba), NOT the internal `share_id` (share_218c...). Every
+ *  lookup below sends the token to the edge functions as `?token=`.
+ *
+ *  This is the single integration seam. If your edge function expects a
+ *  different key or a path segment, change it HERE (see the two ⬇ TOKEN lines).
  *
  *  ASSUMPTIONS (adjust to match your real backend):
  *
  *  1. METADATA ENDPOINT (returns JSON):
- *       GET {SUPABASE_URL}/functions/v1/{SHARE_METADATA_FUNCTION}?shareId=<id>
+ *       GET {SUPABASE_URL}/functions/v1/{SHARE_METADATA_FUNCTION}?token=<token>
  *       Headers: apikey + Authorization: Bearer <anon key>
- *
- *     Expected JSON (field names are matched leniently — snake_case OR camelCase):
- *       {
- *         "status": "active" | "expired" | "revoked" | "not_found",   // optional
- *         "expiresAt": "2026-07-10T12:00:00Z",                        // or expires_at
- *         "createdAt": "2026-07-07T12:00:00Z",                        // or created_at
- *         "revoked": false,                                           // optional flag
- *         "documents": [                                              // or "files"
- *           { "id": "...", "name": "Passport.pdf",
- *             "mimeType": "application/pdf", "size": 123456 }
- *         ]
- *       }
- *
  *     A 404 (or {status:"not_found"}) is treated as NOT FOUND.
  *
  *  2. FILE PROXY ENDPOINT (streams bytes, no signed URL exposed):
  *       GET {SUPABASE_URL}/functions/v1/{SHARE_FILE_FUNCTION}
- *             ?shareId=<id>&documentId=<id>&download=<0|1>
- *     Adjust `buildFileProxyRequest()` if your proxy uses a different contract.
+ *             ?token=<token>&documentId=<id>&download=<0|1>
  * =============================================================================
  */
 
@@ -43,11 +32,11 @@ interface FetchResult {
   metadata: ShareMetadata;
 }
 
-/** Fetch + normalize share metadata. Runs server-side only. */
-export async function fetchShareMetadata(shareId: string): Promise<FetchResult> {
+/** Fetch + normalize share metadata by TOKEN. Runs server-side only. */
+export async function fetchShareMetadata(token: string): Promise<FetchResult> {
   const cfg = getServerConfig();
   const url = new URL(`${cfg.functionsBase}/${cfg.metadataFunction}`);
-  url.searchParams.set('shareId', shareId);
+  url.searchParams.set('token', token); // ⬅ TOKEN: metadata lookup key
 
   let res: Response;
   try {
@@ -66,7 +55,7 @@ export async function fetchShareMetadata(shareId: string): Promise<FetchResult> 
   }
 
   if (res.status === 404) {
-    return { metadata: emptyShare(shareId, 'not_found') };
+    return { metadata: emptyShare(token, 'not_found') };
   }
 
   if (!res.ok) {
@@ -83,22 +72,22 @@ export async function fetchShareMetadata(shareId: string): Promise<FetchResult> 
     throw new BackendError('Sharing service returned a malformed response.', 502, err);
   }
 
-  return { metadata: normalizeShare(shareId, raw) };
+  return { metadata: normalizeShare(token, raw) };
 }
 
 /**
  * Build the upstream request used to stream a document through our proxy.
  * The signed URL / bucket path lives entirely inside the Supabase function;
- * only `shareId` + `documentId` cross the wire from us.
+ * only `token` + `documentId` cross the wire from us.
  */
 export function buildFileProxyRequest(
-  shareId: string,
+  token: string,
   documentId: string,
   download: boolean,
 ): { url: string; headers: Record<string, string> } {
   const cfg = getServerConfig();
   const url = new URL(`${cfg.functionsBase}/${cfg.fileFunction}`);
-  url.searchParams.set('shareId', shareId);
+  url.searchParams.set('token', token); // ⬅ TOKEN: file-proxy lookup key
   url.searchParams.set('documentId', documentId);
   url.searchParams.set('download', download ? '1' : '0');
   return {
@@ -116,7 +105,7 @@ export function buildFileProxyRequest(
 //  if the backend leaks a bucket path, it never reaches the browser).
 // ---------------------------------------------------------------------------
 
-function normalizeShare(shareId: string, raw: unknown): ShareMetadata {
+function normalizeShare(token: string, raw: unknown): ShareMetadata {
   const root = asRecord(raw);
   // Some backends wrap the payload, e.g. { data: {...} } or { share: {...} }.
   const body = asRecord(root.data ?? root.share ?? root);
@@ -133,7 +122,7 @@ function normalizeShare(shareId: string, raw: unknown): ShareMetadata {
 
   return {
     status,
-    shareId,
+    token,
     createdAt,
     expiresAt,
     title,
@@ -184,8 +173,8 @@ function resolveStatus(body: Record<string, unknown>, expiresAt?: string): Share
 
 // --- helpers ---------------------------------------------------------------
 
-function emptyShare(shareId: string, status: ShareStatus): ShareMetadata {
-  return { status, shareId, documentCount: 0, documents: [] };
+function emptyShare(token: string, status: ShareStatus): ShareMetadata {
+  return { status, token, documentCount: 0, documents: [] };
 }
 
 /** For non-active shares, keep only display fields; drop the addressable id. */

@@ -4,10 +4,10 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/file/[shareId]/[documentId]?download=1
+ * GET /api/file/[token]/[documentId]?download=1
  *
  * Streams a shared document to the browser by proxying the EXISTING Supabase
- * file-proxy edge function server-side.
+ * file-proxy edge function server-side, looked up by TOKEN.
  *
  * SECURITY: The signed URL / bucket path is resolved and consumed entirely
  * inside the Supabase function and this handler — it is never sent to the
@@ -18,16 +18,16 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ shareId: string; documentId: string }> },
+  { params }: { params: Promise<{ token: string; documentId: string }> },
 ) {
-  const { shareId, documentId } = await params;
+  const { token, documentId } = await params;
 
-  if (!isValidId(shareId) || !isValidId(documentId)) {
+  if (!isValidId(token) || !isValidId(documentId)) {
     return new Response('Invalid request.', { status: 400 });
   }
 
   const download = new URL(req.url).searchParams.get('download') === '1';
-  const upstream = buildFileProxyRequest(shareId, documentId, download);
+  const upstream = buildFileProxyRequest(token, documentId, download);
 
   let res: Response;
   try {
@@ -38,7 +38,7 @@ export async function GET(
     });
   } catch (err) {
     console.error('[file] upstream fetch failed', {
-      shareId,
+      token,
       documentId,
       error: err instanceof Error ? err.message : String(err),
     });

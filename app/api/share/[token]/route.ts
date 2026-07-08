@@ -6,20 +6,20 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * GET /api/share/[shareId]
+ * GET /api/share/[token]
  *
  * Same-origin BFF endpoint the browser calls. It proxies to the existing
- * Supabase metadata edge function server-side and returns ONLY the safe,
- * normalized share metadata — no Supabase URL, key, bucket path or signed URL
- * ever reaches the client.
+ * Supabase metadata edge function server-side (looked up by TOKEN) and returns
+ * ONLY the safe, normalized share metadata — no Supabase URL, key, bucket path
+ * or signed URL ever reaches the client.
  */
 export async function GET(
   _req: Request,
-  { params }: { params: Promise<{ shareId: string }> },
+  { params }: { params: Promise<{ token: string }> },
 ): Promise<NextResponse<ShareApiResponse>> {
-  const { shareId } = await params;
+  const { token } = await params;
 
-  if (!isValidShareId(shareId)) {
+  if (!isValidToken(token)) {
     return NextResponse.json(
       { ok: false, status: 'not_found', message: 'Invalid share link.' },
       { status: 404 },
@@ -27,7 +27,7 @@ export async function GET(
   }
 
   try {
-    const { metadata } = await fetchShareMetadata(shareId);
+    const { metadata } = await fetchShareMetadata(token);
 
     if (metadata.status === 'not_found') {
       return NextResponse.json(
@@ -42,7 +42,7 @@ export async function GET(
     const status = err instanceof BackendError ? err.status : 502;
     // Log server-side only; never forward internal error details to the client.
     console.error('[share] failed to load metadata', {
-      shareId,
+      token,
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
@@ -56,7 +56,9 @@ export async function GET(
   }
 }
 
-/** Guardrail against malformed / injected identifiers. */
-function isValidShareId(id: string): boolean {
-  return typeof id === 'string' && id.length > 0 && id.length <= 128 && /^[\w-]+$/.test(id);
+/** Guardrail against malformed / injected tokens. */
+function isValidToken(token: string): boolean {
+  return (
+    typeof token === 'string' && token.length > 0 && token.length <= 128 && /^[\w-]+$/.test(token)
+  );
 }

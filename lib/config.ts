@@ -14,9 +14,10 @@ export const publicConfig = {
     'https://share.inoapp.in',
 } as const;
 
-/** Build the canonical public URL for a share (matches the QR target). */
-export function shareUrl(shareId: string): string {
-  return `${publicConfig.shareBaseUrl}/share/${encodeURIComponent(shareId)}`;
+/** Build the canonical public URL for a share (matches the QR target).
+ *  Post token-migration this is /s/{token}. */
+export function shareUrl(token: string): string {
+  return `${publicConfig.shareBaseUrl}/s/${encodeURIComponent(token)}`;
 }
 
 /**

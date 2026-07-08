@@ -13,18 +13,18 @@ import { DownloadIcon, EyeIcon, SpinnerIcon } from './icons';
  * function resolves and streams the bytes server-side.
  */
 export function DocumentCard({
-  shareId,
+  token,
   doc,
   index,
 }: {
-  shareId: string;
+  token: string;
   doc: ShareDocument;
   index: number;
 }) {
   const [downloading, setDownloading] = useState(false);
 
-  const viewUrl = fileProxyUrl(shareId, doc.id, false);
-  const downloadUrl = fileProxyUrl(shareId, doc.id, true);
+  const viewUrl = fileProxyUrl(token, doc.id, false);
+  const downloadUrl = fileProxyUrl(token, doc.id, true);
   const kind = fileKind(doc.name, doc.mimeType);
   const size = formatBytes(doc.sizeBytes);
 
@@ -85,11 +85,11 @@ export function DocumentCard({
 }
 
 /** Build the same-origin proxy URL for a document action. */
-function fileProxyUrl(shareId: string, documentId: string, download: boolean): string {
+function fileProxyUrl(token: string, documentId: string, download: boolean): string {
   const params = new URLSearchParams();
   if (download) params.set('download', '1');
   const qs = params.toString();
-  return `/api/file/${encodeURIComponent(shareId)}/${encodeURIComponent(documentId)}${
+  return `/api/file/${encodeURIComponent(token)}/${encodeURIComponent(documentId)}${
     qs ? `?${qs}` : ''
   }`;
 }

@@ -20,7 +20,8 @@ export interface ShareDocument {
 
 export interface ShareMetadata {
   status: ShareStatus;
-  shareId: string;
+  /** Opaque public share token from the URL (e.g. "c9f1f8614fba"). */
+  token: string;
   /** ISO timestamp when the share was created, if provided by the backend. */
   createdAt?: string;
   /** ISO timestamp when the share expires. Present for active/expired shares. */
@@ -33,7 +34,7 @@ export interface ShareMetadata {
   title?: string;
 }
 
-/** Discriminated result returned by the /api/share/[shareId] route handler. */
+/** Discriminated result returned by the /api/share/[token] route handler. */
 export type ShareApiResponse =
   | { ok: true; data: ShareMetadata }
   | { ok: false; status: ShareStatus; message: string };

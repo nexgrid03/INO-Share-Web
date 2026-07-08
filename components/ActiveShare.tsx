@@ -68,7 +68,7 @@ export function ActiveShare({
         <h2 className="mb-2.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
           Shared documents
         </h2>
-        <DocumentList shareId={data.shareId} documents={data.documents} />
+        <DocumentList token={data.token} documents={data.documents} />
       </section>
 
       {/* Footer */}

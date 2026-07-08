@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ShareApiResponse, ShareMetadata, ShareStatus } from '@/lib/types';
 import { Loading } from '@/components/Loading';
 import { StatusScreen } from '@/components/StatusScreen';
-import { ActiveShare } from './ActiveShare';
+import { ActiveShare } from '@/components/ActiveShare';
 
 type StatusKind = 'expired' | 'revoked' | 'not_found' | 'error';
 
@@ -15,16 +15,16 @@ type State =
 
 /**
  * Client-side controller for a share. Fetches metadata from our same-origin
- * BFF route (`/api/share/[shareId]`), shows a loading state, then routes to the
+ * BFF route (`/api/share/[token]`), shows a loading state, then routes to the
  * correct UI: active share, or a branded status screen.
  */
-export function ShareClient({ shareId }: { shareId: string }) {
+export function ShareView({ token }: { token: string }) {
   const [state, setState] = useState<State>({ phase: 'loading' });
 
   const load = useCallback(async () => {
     setState({ phase: 'loading' });
     try {
-      const res = await fetch(`/api/share/${encodeURIComponent(shareId)}`, {
+      const res = await fetch(`/api/share/${encodeURIComponent(token)}`, {
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       });
@@ -54,7 +54,7 @@ export function ShareClient({ shareId }: { shareId: string }) {
     } catch {
       setState({ phase: 'status', kind: 'error' });
     }
-  }, [shareId]);
+  }, [token]);
 
   useEffect(() => {
     load();

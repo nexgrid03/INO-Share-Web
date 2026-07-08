@@ -3,10 +3,10 @@ import { DocumentCard } from './DocumentCard';
 import { DocumentIcon } from './icons';
 
 export function DocumentList({
-  shareId,
+  token,
   documents,
 }: {
-  shareId: string;
+  token: string;
   documents: ShareDocument[];
 }) {
   if (documents.length === 0) {
@@ -24,7 +24,7 @@ export function DocumentList({
     <ul className="space-y-2.5">
       {documents.map((doc, i) => (
         <div key={doc.id || `${doc.name}-${i}`} className="animate-fade-in">
-          <DocumentCard shareId={shareId} doc={doc} index={i} />
+          <DocumentCard token={token} doc={doc} index={i} />
         </div>
       ))}
     </ul>

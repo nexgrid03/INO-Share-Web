@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /**
  * Root landing page. This app is designed to be reached via a share link
- * (/share/[shareId]) — usually from a QR code — so the root is a simple,
+ * (/s/[token]) — usually from a QR code — so the root is a simple,
  * branded explainer rather than an app entry point.
  */
 export default function HomePage() {
