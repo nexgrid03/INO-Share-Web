@@ -39,6 +39,7 @@ export function getServerConfig() {
   const explicitFunctionsUrl = process.env.SUPABASE_FUNCTIONS_URL?.replace(/\/$/, '');
   const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const functionsBase =
+
     explicitFunctionsUrl ||
     (supabaseUrl ? `${supabaseUrl}/functions/v1` : DEFAULT_FUNCTIONS_URL);
 

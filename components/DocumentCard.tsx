@@ -23,8 +23,8 @@ export function DocumentCard({
 }) {
   const [downloading, setDownloading] = useState(false);
 
-  const viewUrl = fileProxyUrl(token, doc.id, false);
-  const downloadUrl = fileProxyUrl(token, doc.id, true);
+  const viewUrl = fileProxyUrl(token, index, false);
+  const downloadUrl = fileProxyUrl(token, index, true);
   const kind = fileKind(doc.name, doc.mimeType);
   const size = formatBytes(doc.sizeBytes);
 
@@ -84,12 +84,12 @@ export function DocumentCard({
   );
 }
 
-/** Build the same-origin proxy URL for a document action. */
-function fileProxyUrl(token: string, documentId: string, download: boolean): string {
+/** Build the same-origin proxy URL for a document action by position index. */
+function fileProxyUrl(token: string, index: number, download: boolean): string {
   const params = new URLSearchParams();
-  if (download) params.set('download', '1');
+  if (download) params.set('mode', 'download');
   const qs = params.toString();
-  return `/api/file/${encodeURIComponent(token)}/${encodeURIComponent(documentId)}${
+  return `/api/s/${encodeURIComponent(token)}/file/${index}${
     qs ? `?${qs}` : ''
   }`;
 }

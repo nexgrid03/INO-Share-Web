@@ -81,6 +81,43 @@ export async function fetchShareMetadata(token: string): Promise<FetchResult> {
   throw new BackendError(`Sharing service returned ${res.status}.`, 502);
 }
 
+export interface ViewOncePeekResult {
+  status: 'ready' | 'viewed' | 'expired' | 'revoked' | 'not_found' | 'error';
+  name?: string;
+  type?: string;
+  expiresAt?: string | null;
+  message?: string;
+}
+
+/** Non-consuming status check for View-Once share by token. Server-side only. */
+export async function peekViewOnce(token: string): Promise<ViewOncePeekResult> {
+  const cfg = getServerConfig();
+  const url = new URL(
+    `${cfg.functionsBase}/${cfg.shareFunction}/v/${encodeURIComponent(token)}`,
+  );
+  url.searchParams.set('format', 'json');
+
+  try {
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
+      cache: 'no-store',
+    });
+
+    const json = await res.json();
+    return {
+      status: json.status || (res.ok ? 'ready' : 'not_found'),
+      name: json.name ?? 'Document',
+      type: json.type ?? 'Document',
+      expiresAt: json.expiresAt ?? null,
+      message: json.message,
+    };
+  } catch (err) {
+    console.error('[view-once-peek] fetch failed', { token, err });
+    return { status: 'error', message: 'Unable to connect to sharing service.' };
+  }
+}
+
 /**
  * Build the upstream request used to stream a document through our proxy.
  * The signed URL / bucket path lives entirely inside the Supabase function;
