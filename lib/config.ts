@@ -11,7 +11,7 @@ export const publicConfig = {
   /** Canonical hosting origin, used to build QR targets and canonical links. */
   shareBaseUrl:
     process.env.NEXT_PUBLIC_SHARE_BASE_URL?.replace(/\/$/, '') ||
-    'https://share.inoapp.in',
+    'https://ino-share-web.vercel.app',
 } as const;
 
 /** Build the canonical public URL for a share (matches the QR target).
