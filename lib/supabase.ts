@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getServerConfig } from './config';
+import { normalizeViewSeconds } from './format';
 import type { ShareDocument, ShareMetadata, ShareStatus } from './types';
 
 /**
@@ -87,6 +88,14 @@ export interface ViewOncePeekResult {
   type?: string;
   expiresAt?: string | null;
   message?: string;
+  /**
+   * Sender-chosen on-screen time limit, in seconds. 0 means no limit.
+   *
+   * Advisory only — it exists so the gate can tell the recipient what they are
+   * about to spend BEFORE they burn the link. The authoritative value is the
+   * one returned by the claim; see ViewOnceView.
+   */
+  viewSeconds: number;
 }
 
 /** Non-consuming status check for View-Once share by token. Server-side only. */
@@ -105,16 +114,24 @@ export async function peekViewOnce(token: string): Promise<ViewOncePeekResult> {
     });
 
     const json = await res.json();
+    // NOTE: this literal is a field whitelist — anything not named here is
+    // dropped. `viewSeconds` must stay listed or the gate silently loses the
+    // sender's time limit.
     return {
       status: json.status || (res.ok ? 'ready' : 'not_found'),
       name: json.name ?? 'Document',
       type: json.type ?? 'Document',
       expiresAt: json.expiresAt ?? null,
       message: json.message,
+      viewSeconds: normalizeViewSeconds(json.viewSeconds),
     };
   } catch (err) {
     console.error('[view-once-peek] fetch failed', { token, err });
-    return { status: 'error', message: 'Unable to connect to sharing service.' };
+    return {
+      status: 'error',
+      message: 'Unable to connect to sharing service.',
+      viewSeconds: 0,
+    };
   }
 }
 

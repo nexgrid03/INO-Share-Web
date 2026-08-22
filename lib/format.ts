@@ -59,3 +59,41 @@ export function computeCountdown(expiresAt: string | undefined, nowMs: number): 
     seconds: totalSeconds % 60,
   };
 }
+
+/**
+ * Coerce the backend's `viewSeconds` into the on-screen time limit.
+ *
+ * Contract:
+ *   > 0            -> that many seconds on screen, then destroy
+ *   0              -> NO limit; the document stays until the viewer closes it
+ *   missing / NaN  -> 0 (no limit)
+ *
+ * The missing case matters: an older backend that does not send the field must
+ * degrade to today's unlimited behaviour, NOT to a zero-second window that
+ * burns the document the instant it renders. Anything unparseable, negative or
+ * non-finite therefore collapses to 0 rather than to "expire immediately".
+ *
+ * Lives here (not in lib/supabase.ts, which is `server-only`) so the peek path
+ * on the server and the claim path in the browser share ONE definition.
+ */
+export function normalizeViewSeconds(raw: unknown): number {
+  const n = typeof raw === 'string' ? Number(raw) : raw;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return 0;
+  return Math.floor(n);
+}
+
+/** Human phrasing for a view window, e.g. 30 -> "30 seconds", 90 -> "1 min 30 sec". */
+export function formatViewDuration(seconds: number): string {
+  if (seconds <= 0) return '';
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const mins = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  const m = `${mins} minute${mins === 1 ? '' : 's'}`;
+  return rest === 0 ? m : `${m} ${rest} second${rest === 1 ? '' : 's'}`;
+}
+
+/** Countdown display for the viewer pill: "0:45", "1:05". */
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

@@ -654,6 +654,30 @@
     text-align: center;
   }
 
+  /* ========================================================================
+     View-once deterrents
+
+     These raise the effort of casual copying. They do NOT block screen
+     capture — the web platform exposes no API that can, and claiming
+     otherwise in the UI would be a lie. Real capture blocking lives in the
+     INO mobile app (Android FLAG_SECURE).
+     ======================================================================== */
+
+  .vo-noselect {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none; /* iOS long-press "Save Image" sheet */
+    -webkit-user-drag: none; /* drag the image out to the desktop */
+  }
+
+  /* Obscures the document whenever the tab is backgrounded or unfocused, so an
+     OS screenshot of a background window captures nothing legible. */
+  .vo-shield {
+    filter: blur(24px);
+    opacity: 0.5;
+    transition: filter 0.12s ease, opacity 0.12s ease;
+  }
+
   /* Viewer stage — the panel a PDF/image is presented on. */
   .ino-stage {
     border: 1px solid var(--hairline);

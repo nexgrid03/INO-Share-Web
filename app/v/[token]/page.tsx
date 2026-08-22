@@ -47,6 +47,9 @@ export default async function ViewOncePage({
       name={peek.name || 'Document'}
       type={peek.type || 'Document'}
       expiresAt={peek.expiresAt || null}
+      // Advisory: lets the gate state the cost before the recipient burns the
+      // link. The claim response is what actually drives the countdown.
+      peekViewSeconds={peek.viewSeconds}
     />
   );
 }
