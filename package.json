@@ -30,5 +30,12 @@
   },
   "engines": {
     "node": ">=18.18.0"
-  }
+  },
+  "browserslist": [
+    ">0.3%",
+    "last 2 versions",
+    "iOS >= 14",
+    "Safari >= 14",
+    "not dead"
+  ]
 }

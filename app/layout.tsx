@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Manrope } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({
+/** Manrope is the app's only typeface. Weights 500–800 only — the INO design
+ *  system has no light or regular text, so no 400 weight is loaded. */
+const manrope = Manrope({
   subsets: ['latin'],
-  variable: '--font-inter',
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-manrope',
   display: 'swap',
 });
 
@@ -16,9 +19,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#039855',
+  // Matches --brand so the mobile browser chrome blends into the aqua wash.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#B3E0E0' },
+    { media: '(prefers-color-scheme: dark)', color: '#0A1926' },
+  ],
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({
@@ -27,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={manrope.variable}>
       <body>{children}</body>
     </html>
   );

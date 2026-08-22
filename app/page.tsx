@@ -13,19 +13,36 @@ export const metadata: Metadata = {
  */
 export default function HomePage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-6 py-16 text-center">
-      <InoLogo className="scale-110" />
-      <div className="mt-8 flex h-16 w-16 items-center justify-center rounded-full bg-ino-green-100 text-ino-green-600">
-        <ShieldIcon className="h-8 w-8" />
+    <main className="ino-shell ino-shell--center">
+      <div className="w-full max-w-md animate-fade-in">
+        <div className="flex justify-center">
+          <InoLogo />
+        </div>
+
+        <div className="ino-card ino-card--lg mt-8 px-6 py-8">
+          <div className="flex justify-center">
+            <span className="ino-terminal-badge">
+              <ShieldIcon className="h-11 w-11" />
+            </span>
+          </div>
+
+          <h1 className="t-section mt-6 text-ink">Secure document sharing</h1>
+
+          <p className="t-body mx-auto mt-3 max-w-sm text-ink-secondary">
+            Open the share link from your QR code or message to view and download
+            the documents shared with you. Links are private and time-limited.
+          </p>
+
+          <div className="mt-6 flex justify-center">
+            <span className="ino-pill">
+              <ShieldIcon className="h-3.5 w-3.5" />
+              Private &amp; time-limited
+            </span>
+          </div>
+        </div>
+
+        <p className="t-caption mt-8 text-ink-faint">Secured by INO</p>
       </div>
-      <h1 className="mt-6 max-w-md text-2xl font-bold text-slate-900">
-        Secure document sharing
-      </h1>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-500">
-        Open the share link from your QR code or message to view and download the
-        documents shared with you. Links are private and time-limited.
-      </p>
-      <p className="mt-10 text-xs text-slate-400">Secured by INO</p>
     </main>
   );
 }

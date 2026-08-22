@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { ShareDocument } from '@/lib/types';
 import { fileKind, formatBytes } from '@/lib/format';
-import { DownloadIcon, EyeIcon, SpinnerIcon } from './icons';
+import { DownloadIcon, EyeIcon } from './icons';
 
 /**
  * A single shared document row with View + Download actions.
@@ -30,21 +30,20 @@ export function DocumentCard({
 
   return (
     <li
-      className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-card transition hover:border-ino-green-200 hover:shadow-card-hover sm:gap-4 sm:p-4"
+      className="ino-card ino-card--interactive flex items-center gap-3 sm:gap-4"
       style={{ animationDelay: `${index * 40}ms` }}
     >
+      {/* Icon tile: compact 44x44 on phones, full 52x52 from sm up. */}
       <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-ino-green-50 to-ino-blue-50 text-[10px] font-bold tracking-wide text-ino-green-700 sm:h-12 sm:w-12 sm:text-xs"
+        className="ino-tile ino-tile--sm sm:h-[52px] sm:w-[52px]"
         aria-hidden="true"
       >
-        {kind}
+        <span className="t-overline">{kind}</span>
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-800 sm:text-base">
-          {doc.name}
-        </p>
-        <p className="mt-0.5 text-xs text-slate-500">
+        <p className="t-title-md truncate text-ink">{doc.name}</p>
+        <p className="t-caption mt-0.5 text-ink-secondary">
           {[kind, size].filter(Boolean).join(' · ')}
         </p>
       </div>
@@ -54,7 +53,7 @@ export function DocumentCard({
           href={viewUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-ino-blue-200 bg-ino-blue-50 px-2.5 py-2 text-sm font-medium text-ino-blue-700 transition hover:bg-ino-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ino-blue-400 sm:px-3"
+          className="ino-btn ino-btn-ghost ino-btn--compact"
           aria-label={`View ${doc.name}`}
         >
           <EyeIcon className="h-4 w-4" />
@@ -69,11 +68,11 @@ export function DocumentCard({
             // The browser handles the download; clear the spinner shortly after.
             window.setTimeout(() => setDownloading(false), 2500);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-ino-green-600 px-2.5 py-2 text-sm font-semibold text-white transition hover:bg-ino-green-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-ino-green-400 sm:px-3"
+          className="ino-btn ino-btn-primary ino-btn--compact"
           aria-label={`Download ${doc.name}`}
         >
           {downloading ? (
-            <SpinnerIcon className="h-4 w-4" />
+            <span className="ino-spinner ino-spinner--sm ino-spinner--on-brand" />
           ) : (
             <DownloadIcon className="h-4 w-4" />
           )}

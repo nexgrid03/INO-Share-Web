@@ -84,93 +84,120 @@ export default function ViewOnceView({
       claim.accessKey,
     )}`;
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-4xl flex-col px-4 pb-12 pt-6 sm:px-6">
-        <header className="mb-4 flex items-center justify-between">
-          <InoLogo />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 border border-amber-200">
-            <EyeIcon className="h-3.5 w-3.5" />
-            View-once active
-          </span>
+      <div className="ino-viewport">
+        {/* Viewer chrome — Divine Glass */}
+        <header className="ino-topbar ino-glass">
+          <div className="ino-topbar__inner mx-auto w-full max-w-4xl">
+            <InoLogo />
+            <span className="ino-pill ino-pill--warning">
+              <EyeIcon className="h-3.5 w-3.5" />
+              View-once active
+            </span>
+          </div>
         </header>
 
-        <div className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-xl flex items-center justify-center min-h-[60vh]">
-          {claim.kind === 'image' ? (
-            <img
-              src={fileSrc}
-              alt={claim.name}
-              className="max-h-[80vh] max-w-full object-contain select-none pointer-events-none"
-            />
-          ) : (
-            <iframe
-              src={fileSrc}
-              title={claim.name}
-              className="h-[80vh] w-full border-0 bg-white"
-            />
-          )}
-        </div>
+        <main className="ino-page mx-auto max-w-4xl">
+          <p className="t-caption mb-3 truncate px-1 text-ink-secondary">
+            {claim.name}
+          </p>
+
+          <div className="ino-stage flex min-h-[60vh] flex-1 items-center justify-center">
+            {claim.kind === 'image' ? (
+              <img
+                src={fileSrc}
+                alt={claim.name}
+                className="pointer-events-none max-h-[80vh] max-w-full select-none object-contain"
+              />
+            ) : (
+              <iframe
+                src={fileSrc}
+                title={claim.name}
+                className="h-[80vh] w-full border-0 bg-elevated"
+              />
+            )}
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-8 sm:px-6">
-      <div className="text-center">
-        <InoLogo />
-      </div>
-
-      <div className="mt-6 animate-fade-in overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ino-green-100 text-ino-green-700">
-          <LockIcon className="h-6 w-6" />
+    <div className="ino-shell ino-shell--center">
+      <div className="w-full max-w-md">
+        <div className="flex justify-center">
+          <InoLogo />
         </div>
 
-        <h1 className="mt-4 text-center text-lg font-bold text-slate-800">
-          Someone shared a document with you
-        </h1>
-        <p className="mt-1 text-center text-xs text-slate-500">
-          You can open it one time only.
-        </p>
+        <div className="ino-card ino-card--lg mt-8 animate-fade-in px-5 py-6 text-left sm:px-6">
+          <div className="flex justify-center">
+            <span className="ino-tile">
+              <LockIcon className="h-6 w-6" />
+            </span>
+          </div>
 
-        <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ino-blue-50 text-ino-blue-600">
+          <h1 className="t-section mt-5 text-center text-ink">
+            Someone shared a document with you
+          </h1>
+          <p className="t-caption mt-2 text-center text-ink-secondary">
+            You can open it one time only.
+          </p>
+
+          <div className="ino-inset mt-6 flex items-center gap-3">
+            <span className="ino-tile ino-tile--sm">
               <EyeIcon className="h-5 w-5" />
-            </div>
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-800">{name}</p>
-              <p className="text-xs text-slate-500">{type} · view once</p>
+              <p className="t-title-md truncate text-ink">{name}</p>
+              <p className="t-caption text-ink-secondary">{type} · view once</p>
             </div>
           </div>
-        </div>
 
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
-          ⚠️ This document can be opened <b>only once</b>. As soon as you open it, the link
-          expires permanently — make sure you are ready to view it now.
-        </div>
-
-        {error && (
-          <p className="mt-3 text-center text-xs font-medium text-rose-600">{error}</p>
-        )}
-
-        <button
-          type="button"
-          onClick={open}
-          disabled={phase === 'opening'}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ino-green-600 to-ino-blue-600 py-3 text-sm font-bold text-white shadow-md transition hover:from-ino-green-700 hover:to-ino-blue-700 disabled:opacity-50"
-        >
-          {phase === 'opening' ? 'Opening...' : 'Open once'}
-        </button>
-
-        {expiresAt && (
-          <div className="mt-4 text-center">
-            <CountdownTimer expiresAt={expiresAt} onExpire={() => setPhase('spent')} />
+          <div className="ino-inset ino-inset--warning t-caption mt-4">
+            This document can be opened <b>only once</b>. As soon as you open it,
+            the link expires permanently — make sure you are ready to view it now.
           </div>
-        )}
-      </div>
 
-      <footer className="mt-6 text-center text-xs text-slate-400">
-        <ShieldIcon className="inline h-3.5 w-3.5 mr-1" />
-        One-time secure view via INO · private & non-reusable
-      </footer>
+          {error && (
+            <p className="t-caption mt-4 text-center font-bold text-error-ink">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={open}
+            disabled={phase === 'opening'}
+            className="ino-btn ino-btn-primary mt-6 w-full"
+          >
+            {phase === 'opening' ? (
+              <>
+                <span className="ino-spinner ino-spinner--sm ino-spinner--on-brand" />
+                Opening…
+              </>
+            ) : (
+              'Open once'
+            )}
+          </button>
+
+          {expiresAt && (
+            <div className="mt-5 flex justify-center">
+              <CountdownTimer
+                expiresAt={expiresAt}
+                onExpire={() => setPhase('spent')}
+              />
+            </div>
+          )}
+        </div>
+
+        <footer className="mt-8">
+          {/* Glyph sits inline so it stays with the first line when the
+              caption wraps at 360px. */}
+          <p className="t-caption text-ink-faint">
+            <ShieldIcon className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
+            One-time secure view via INO · private &amp; non-reusable
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

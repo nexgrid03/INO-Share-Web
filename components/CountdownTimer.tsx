@@ -55,7 +55,9 @@ export function CountdownTimer({
         {parts.map(([value, unit], i) => (
           <span key={unit} className="flex items-baseline">
             <span className="font-bold">{i === 0 ? value : pad(value)}</span>
-            <span className="ml-0.5 text-xs font-medium opacity-70">{unit}</span>
+            <span className="ml-0.5 text-[11px] font-bold opacity-70">
+              {unit}
+            </span>
           </span>
         ))}
       </span>
@@ -74,13 +76,9 @@ function TimerShell({
     <span
       role="timer"
       aria-live="off"
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${
-        urgent
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-ino-blue-50 text-ino-blue-700'
-      }`}
+      className={`ino-pill ${urgent ? 'ino-pill--warning' : ''}`}
     >
-      <ClockIcon className="h-4 w-4" />
+      <ClockIcon className="h-3.5 w-3.5" />
       {children}
     </span>
   );

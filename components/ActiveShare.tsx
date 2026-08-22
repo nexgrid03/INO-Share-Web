@@ -18,66 +18,79 @@ export function ActiveShare({
   const count = data.documentCount || data.documents.length;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
-      {/* Top bar */}
-      <header className="flex items-center justify-between">
-        <InoLogo />
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-ino-green-50 px-3 py-1 text-xs font-medium text-ino-green-700">
-          <ShieldIcon className="h-3.5 w-3.5" />
-          Secure share
-        </span>
+    <div className="ino-viewport">
+      {/* Divine Glass top bar */}
+      <header className="ino-topbar ino-glass">
+        <div className="ino-topbar__inner mx-auto w-full max-w-2xl">
+          <InoLogo />
+          <span className="ino-pill">
+            <ShieldIcon className="h-3.5 w-3.5" />
+            Secure share
+          </span>
+        </div>
       </header>
 
-      {/* Summary card */}
-      <section className="mt-6 animate-fade-in overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-        <div className="bg-gradient-to-r from-ino-green-600 to-ino-blue-500 px-5 py-5 text-white sm:px-6">
-          <h1 className="text-lg font-bold sm:text-xl">
-            {data.title || 'Documents shared with you'}
-          </h1>
-          <p className="mt-1 text-sm text-white/85">
-            Review, view and download the files below.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
-            <DocumentIcon className="h-5 w-5 text-ino-green-600" />
-            {count} {count === 1 ? 'document' : 'documents'}
-          </span>
-
-          <div className="flex flex-col gap-1 sm:items-end">
-            {data.expiresAt ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">Expires in</span>
-                  <CountdownTimer expiresAt={data.expiresAt} onExpire={onExpire} />
-                </div>
-                <span className="text-[11px] text-slate-400">
-                  {formatDateTime(data.expiresAt)}
-                </span>
-              </>
-            ) : (
-              <span className="text-xs text-slate-400">No expiry</span>
-            )}
+      <main className="ino-page mx-auto max-w-2xl">
+        {/* Summary card — hero sweep over an inset meta row */}
+        <section className="ino-card ino-card--lg ino-card--flush animate-fade-in">
+          <div className="ino-hero px-5 py-6 sm:px-6">
+            <h1 className="t-page">
+              {data.title || 'Documents shared with you'}
+            </h1>
+            <p className="t-body mt-2 opacity-90">
+              Review, view and download the files below.
+            </p>
           </div>
-        </div>
-      </section>
 
-      {/* Documents */}
-      <section className="mt-5">
-        <h2 className="mb-2.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Shared documents
-        </h2>
-        <DocumentList token={data.token} documents={data.documents} />
-      </section>
+          <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <span className="flex items-center gap-3">
+              <span className="ino-tile ino-tile--sm">
+                <DocumentIcon className="h-5 w-5" />
+              </span>
+              <span className="t-title-md text-ink">
+                {count} {count === 1 ? 'document' : 'documents'}
+              </span>
+            </span>
 
-      {/* Footer */}
-      <footer className="mt-auto pt-10 text-center">
-        <p className="text-xs text-slate-400">
-          These documents were shared securely via INO. Do not forward this link —
-          it is private and time-limited.
-        </p>
-      </footer>
+            <div className="flex flex-col gap-1.5 sm:items-end">
+              {data.expiresAt ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="t-caption text-ink-secondary">
+                      Expires in
+                    </span>
+                    <CountdownTimer
+                      expiresAt={data.expiresAt}
+                      onExpire={onExpire}
+                    />
+                  </div>
+                  <span className="t-caption text-ink-faint">
+                    {formatDateTime(data.expiresAt)}
+                  </span>
+                </>
+              ) : (
+                <span className="t-caption text-ink-faint">No expiry</span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Documents — 28px section gap */}
+        <section className="mt-7">
+          <h2 className="t-overline mb-3 px-1 text-ink-faint">
+            Shared documents
+          </h2>
+          <DocumentList token={data.token} documents={data.documents} />
+        </section>
+
+        {/* Footer */}
+        <footer className="mt-auto pt-8 text-center">
+          <p className="t-caption mx-auto max-w-sm text-ink-faint">
+            These documents were shared securely via INO. Do not forward this
+            link — it is private and time-limited.
+          </p>
+        </footer>
+      </main>
     </div>
   );
 }
