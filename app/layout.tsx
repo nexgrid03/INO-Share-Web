@@ -19,11 +19,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Matches --brand so the mobile browser chrome blends into the aqua wash.
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#B3E0E0' },
-    { media: '(prefers-color-scheme: dark)', color: '#0A1926' },
-  ],
+  // The site is light-only (see app/globals.css); one theme color for all,
+  // matching the top of the aqua page wash so browser chrome blends in.
+  themeColor: '#B3E0E0',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

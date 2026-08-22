@@ -53,7 +53,7 @@ export function StatusScreen({
     <main className="ino-shell ino-shell--center">
       <div className="w-full max-w-md animate-fade-in">
         <div className="flex justify-center">
-          <InoLogo />
+          <InoLogo size={64} className="ino-bob" />
         </div>
 
         <div className="ino-card ino-card--lg mt-8 px-6 py-8">

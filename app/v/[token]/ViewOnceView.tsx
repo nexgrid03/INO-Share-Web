@@ -254,7 +254,7 @@ export default function ViewOnceView({
     <div className="ino-shell ino-shell--center">
       <div className="w-full max-w-md">
         <div className="flex justify-center">
-          <InoLogo />
+          <InoLogo size={64} className="ino-bob" />
         </div>
 
         <div className="ino-card ino-card--lg mt-8 animate-fade-in px-5 py-6 text-left sm:px-6">

@@ -113,44 +113,12 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-
-    --bg:              #0A1926;
-    --bg-elevated:     #102331;
-    --surface:         #13293A;
-    --card-top:        #173347;
-    --card-bottom:     #13293A;
-    --surface-variant: #173347;
-
-    --text:           #EDF5FB;
-    --text-secondary: #A8C2D6;
-    --text-faint:     #6F8BA3;
-
-    --hairline: rgba(9, 143, 144, 0.28);
-
-    /* The primary aqua is unreadable on #13293A — brand ink lifts to the sky
-       stop while gradient fills keep the primary hue. */
-    --brand-ink: #6BC5C6;
-    --brand-a10: rgba(107, 197, 198, 0.12);
-    --brand-a14: rgba(107, 197, 198, 0.16);
-    --brand-a20: rgba(107, 197, 198, 0.20);
-    --brand-a22: rgba(107, 197, 198, 0.24);
-    --brand-a28: rgba(107, 197, 198, 0.30);
-
-    --success-ink: #4ADE80;
-    --error-ink:   #FCA5A5;
-    --warning-ink: #FBBF24;
-
-    --page-wash: linear-gradient(180deg, #0A1926 0%, #0A1926 100%);
-    --glass:     rgba(19, 41, 58, 0.92);
-
-    --shadow-card:     0 8px 18px rgba(0, 0, 0, 0.45);
-    --shadow-floating: 0 8px 18px rgba(0, 0, 0, 0.45);
-    --shadow-glow:     0 8px 18px rgba(0, 0, 0, 0.45);
-  }
-}
+/* The site is LIGHT-ONLY by explicit product decision (2026-08): recipients on
+   phones in system dark mode were seeing a dark viewer and reading it as "the
+   site is dark". The aqua wash is the brand; it renders identically for every
+   visitor. If dark mode ever comes back, reintroduce a
+   `@media (prefers-color-scheme: dark)` token override here — every component
+   reads tokens, so nothing else needs touching. */
 
 /* ==========================================================================
    Base
@@ -161,19 +129,22 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* The wash lives on <html>, NOT <body>: the decorative blobs are body
+     pseudo-elements at z-index -1, which paints them above the html background
+     but beneath all content. On <body> the wash would cover them. */
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
     background-color: var(--bg);
-  }
-
-  body {
-    min-height: 100dvh;
-    color: var(--text);
-    background-color: var(--bg);
     background-image: var(--page-wash);
     background-repeat: no-repeat;
     background-attachment: fixed;
+  }
+
+  body {
+    position: relative;
+    min-height: 100dvh;
+    color: var(--text);
     font-family: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, sans-serif;
     /* Body baseline: 15px / 500 / 1.45. The app has no light or regular text. */
     font-size: 15px;
@@ -181,6 +152,40 @@
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Ambient background graphics: two soft aqua orbs drifting very slowly
+     behind everything. Fixed so they don't scroll with content, blurred so
+     they read as light rather than shapes, and z-index -1 so they can never
+     sit over text. The reduced-motion block below freezes them. */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    border-radius: var(--r-pill);
+    pointer-events: none;
+    filter: blur(70px);
+  }
+
+  body::before {
+    width: 440px;
+    height: 440px;
+    left: -160px;
+    top: -140px;
+    opacity: 0.55;
+    background: radial-gradient(circle at 35% 35%, var(--brand-sky), transparent 70%);
+    animation: ino-drift 26s ease-in-out infinite alternate;
+  }
+
+  body::after {
+    width: 380px;
+    height: 380px;
+    right: -140px;
+    bottom: -120px;
+    opacity: 0.45;
+    background: radial-gradient(circle at 65% 65%, var(--brand-2), transparent 70%);
+    animation: ino-drift 34s ease-in-out infinite alternate-reverse;
   }
 
   ::selection {
@@ -401,10 +406,25 @@
     border-bottom: 1px solid var(--hairline);
   }
 
-  /* Wide hero sweep used for the share summary banner. */
+  /* Wide hero sweep used for the share summary banner. The ::after is a soft
+     light bloom in the top-right corner so the gradient reads dimensional. */
   .ino-hero {
+    position: relative;
+    overflow: hidden;
     background-image: var(--grad-primary);
     color: var(--on-brand);
+  }
+
+  .ino-hero::after {
+    content: '';
+    position: absolute;
+    width: 240px;
+    height: 240px;
+    right: -70px;
+    top: -100px;
+    border-radius: var(--r-pill);
+    background: radial-gradient(circle, var(--on-brand-a18), transparent 70%);
+    pointer-events: none;
   }
 
   /* ========================================================================
@@ -532,6 +552,24 @@
   .ino-tile--sm {
     width: 44px;
     height: 44px;
+  }
+
+  /* The INO shield mark. The SVG carries the gradient + INO lettering; this
+     class adds the soft teal halo and hover lift. */
+  .ino-shieldmark {
+    display: inline-flex;
+    flex: none;
+    filter: drop-shadow(0 6px 14px var(--brand-a28));
+    transition: transform 0.15s ease;
+  }
+
+  .ino-shieldmark:hover {
+    transform: translateY(-1px);
+  }
+
+  /* Slow vertical bob for the hero shield on centered pages. */
+  .ino-bob {
+    animation: ino-bob 5s ease-in-out infinite;
   }
 
   /* The brand mark: 40x40 rounded square filled with the primary gradient. */
@@ -735,6 +773,28 @@
   100% {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Ambient orb drift — deliberately tiny travel over a long period, so it reads
+   as living light, not movement that competes with the content. */
+@keyframes ino-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(48px, 36px, 0) scale(1.12);
+  }
+}
+
+/* Gentle bob for hero marks (the shield logo on centered pages). */
+@keyframes ino-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
   }
 }
 

@@ -6,7 +6,7 @@ export function Loading() {
     <main className="ino-shell ino-shell--center">
       <div className="w-full max-w-md">
         <div className="flex justify-center">
-          <InoLogo />
+          <InoLogo size={64} className="ino-bob" />
         </div>
 
         <div className="ino-stack-card mt-8 flex flex-col" aria-hidden="true">
