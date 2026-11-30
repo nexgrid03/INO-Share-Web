@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { ShareView } from '@/components/ShareView';
+import { fetchShareMetadata } from '@/lib/supabase';
+import type { ShareMetadata } from '@/lib/types';
 
 export const metadata: Metadata = {
   title: 'INO Secure Share',
@@ -12,10 +14,9 @@ export const dynamic = 'force-dynamic';
 /**
  * Public share entry: /s/[token]
  *
- * `token` is the opaque public share token (e.g. c9f1f8614fba) that the backend
- * mints during the token migration and encodes in QR codes. It is handed to the
- * client component, which fetches metadata from our same-origin API (keyed by
- * token) and renders loading / active / expired / revoked / not-found.
+ * Pre-fetches metadata server-side during SSR for instant initial paint (no client
+ * waterfall or loading spinner). If the share was just created or the Edge Function
+ * was cold, server-side retries resolve it before sending the complete HTML.
  */
 export default async function SharePage({
   params,
@@ -23,5 +24,16 @@ export default async function SharePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  return <ShareView token={token} />;
+
+  let initialData: ShareMetadata | null = null;
+  try {
+    const result = await fetchShareMetadata(token);
+    initialData = result.metadata;
+  } catch {
+    // If SSR pre-fetch fails after server-side retries, initialData remains null,
+    // and ShareView on the client will attempt to fetch and render the appropriate state.
+    initialData = null;
+  }
+
+  return <ShareView token={token} initialData={initialData} />;
 }

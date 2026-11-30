@@ -29,19 +29,43 @@ export async function GET(
   const download = new URL(req.url).searchParams.get('download') === '1';
   const upstream = buildFileProxyRequest(token, documentId, download);
 
-  let res: Response;
-  try {
-    res = await fetch(upstream.url, {
-      method: 'GET',
-      headers: upstream.headers,
-      cache: 'no-store',
-    });
-  } catch (err) {
-    console.error('[file] upstream fetch failed', {
-      token,
-      documentId,
-      error: err instanceof Error ? err.message : String(err),
-    });
+  let res: Response | null = null;
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      res = await fetch(upstream.url, {
+        method: 'GET',
+        headers: upstream.headers,
+        cache: 'no-store',
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      if (res.status < 500) {
+        break;
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    } catch (err) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      console.error('[file] upstream fetch failed', {
+        token,
+        documentId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return new Response('Unable to reach the document service.', { status: 502 });
+    }
+  }
+
+  if (!res) {
     return new Response('Unable to reach the document service.', { status: 502 });
   }
 

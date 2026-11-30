@@ -32,24 +32,48 @@ export async function GET(
     token,
   )}/file/${encodeURIComponent(index)}?mode=${mode}`;
 
-  let res: Response;
-  try {
-    res = await fetch(upstreamUrl, {
-      method: 'GET',
-      headers: cfg.supabaseAnonKey
-        ? {
-            apikey: cfg.supabaseAnonKey,
-            Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-          }
-        : {},
-      cache: 'no-store',
-    });
-  } catch (err) {
-    console.error('[file-proxy] upstream fetch failed', {
-      token,
-      index,
-      error: err instanceof Error ? err.message : String(err),
-    });
+  let res: Response | null = null;
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      res = await fetch(upstreamUrl, {
+        method: 'GET',
+        headers: cfg.supabaseAnonKey
+          ? {
+              apikey: cfg.supabaseAnonKey,
+              Authorization: `Bearer ${cfg.supabaseAnonKey}`,
+            }
+          : {},
+        cache: 'no-store',
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      if (res.status < 500) {
+        break;
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    } catch (err) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      console.error('[file-proxy] upstream fetch failed', {
+        token,
+        index,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return new Response('Unable to reach the document service.', { status: 502 });
+    }
+  }
+
+  if (!res) {
     return new Response('Unable to reach the document service.', { status: 502 });
   }
 

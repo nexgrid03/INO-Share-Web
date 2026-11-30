@@ -18,47 +18,80 @@ type State =
  * BFF route (`/api/share/[token]`), shows a loading state, then routes to the
  * correct UI: active share, or a branded status screen.
  */
-export function ShareView({ token }: { token: string }) {
-  const [state, setState] = useState<State>({ phase: 'loading' });
-
-  const load = useCallback(async () => {
-    setState({ phase: 'loading' });
-    try {
-      const res = await fetch(`/api/share/${encodeURIComponent(token)}`, {
-        cache: 'no-store',
-        headers: { Accept: 'application/json' },
-      });
-
-      // A server-side (5xx) failure is transient — show the retryable error UI,
-      // never a misleading "not found".
-      if (res.status >= 500) {
-        setState({ phase: 'status', kind: 'error' });
-        return;
+export function ShareView({
+  token,
+  initialData,
+}: {
+  token: string;
+  initialData?: ShareMetadata | null;
+}) {
+  const [state, setState] = useState<State>(() => {
+    if (initialData) {
+      if (initialData.status === 'active') {
+        return { phase: 'active', data: initialData };
       }
-
-      const json = (await res.json()) as ShareApiResponse;
-
-      if (json.ok) {
-        if (json.data.status === 'active') {
-          setState({ phase: 'active', data: json.data });
-        } else {
-          setState({ phase: 'status', kind: toStatusKind(json.data.status) });
-        }
-      } else {
-        setState({
-          phase: 'status',
-          kind: toStatusKind(json.status),
-          detail: json.status === 'not_found' ? undefined : json.message,
-        });
-      }
-    } catch {
-      setState({ phase: 'status', kind: 'error' });
+      return { phase: 'status', kind: toStatusKind(initialData.status) };
     }
-  }, [token]);
+    return { phase: 'loading' };
+  });
+
+  const load = useCallback(
+    async (attempt = 1) => {
+      setState({ phase: 'loading' });
+      try {
+        const res = await fetch(`/api/share/${encodeURIComponent(token)}`, {
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
+
+        // Transient 5xx failure: retry up to 3 times before displaying error
+        if (res.status >= 500) {
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, 400 * attempt));
+            return load(attempt + 1);
+          }
+          setState({ phase: 'status', kind: 'error' });
+          return;
+        }
+
+        const json = (await res.json()) as ShareApiResponse;
+
+        if (json.ok) {
+          if (json.data.status === 'active') {
+            setState({ phase: 'active', data: json.data });
+          } else {
+            setState({ phase: 'status', kind: toStatusKind(json.data.status) });
+          }
+        } else {
+          // If the share was just created, retry after a short delay before displaying not_found
+          if (json.status === 'not_found' && attempt < 3) {
+            await new Promise((r) => setTimeout(r, 400 * attempt));
+            return load(attempt + 1);
+          }
+
+          setState({
+            phase: 'status',
+            kind: toStatusKind(json.status),
+            detail: json.status === 'not_found' ? undefined : json.message,
+          });
+        }
+      } catch {
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 400 * attempt));
+          return load(attempt + 1);
+        }
+        setState({ phase: 'status', kind: 'error' });
+      }
+    },
+    [token],
+  );
 
   useEffect(() => {
-    load();
-  }, [load]);
+    // Only fetch if initial data was not provided or failed server pre-fetch
+    if (!initialData) {
+      load();
+    }
+  }, [load, initialData]);
 
   if (state.phase === 'loading') return <Loading />;
 

@@ -167,7 +167,14 @@ export default function ViewOnceView({
       });
       const json = await res.json();
       if (!res.ok || json.status !== 'claimed') {
-        // A failed claim must never start a timer.
+        // If transient server error, keep gate state so user can retry
+        if (res.status >= 500 || json.status === 'error') {
+          setPhase('gate');
+          setError(json.message ?? 'Couldn’t connect to document service. Please try again.');
+          return;
+        }
+
+        // Terminal states (viewed, expired, revoked): transition to spent
         setPhase('spent');
         setError(json.message ?? 'This document has already been viewed or has expired.');
         return;

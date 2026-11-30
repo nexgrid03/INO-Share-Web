@@ -33,53 +33,91 @@ interface FetchResult {
   metadata: ShareMetadata;
 }
 
-/** Fetch + normalize share metadata by TOKEN. Runs server-side only. */
-export async function fetchShareMetadata(token: string): Promise<FetchResult> {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Fetch + normalize share metadata by TOKEN with automatic retries and timeout. Runs server-side only. */
+export async function fetchShareMetadata(
+  token: string,
+  maxRetries = 3,
+): Promise<FetchResult> {
   const cfg = getServerConfig();
-  // The `share` Edge Function reads the identifier from the URL PATH
-  // (/share/{token}) — NOT a query param — and returns JSON when asked via
-  // ?format=json (or Accept: application/json).
   const url = new URL(
     `${cfg.functionsBase}/${cfg.shareFunction}/${encodeURIComponent(token)}`,
   );
   url.searchParams.set('format', 'json');
 
-  let res: Response;
-  try {
-    res = await fetch(url.toString(), {
-      method: 'GET',
-      // Auth is OPTIONAL (the function is --no-verify-jwt). Send apikey only if
-      // an anon key is configured — the call succeeds either way.
-      headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
-      // Never cache — share state is time-sensitive (may expire / be revoked).
-      cache: 'no-store',
-    });
-  } catch (err) {
-    throw new BackendError('Unable to reach the sharing service.', 502, err);
-  }
+  let lastError: unknown = null;
 
-  // The Edge Function ALWAYS returns a JSON body carrying a `status` field, on
-  // every terminal state: 200 active, 410 expired/revoked, 404 not_found,
-  // 500 error. So read the body and let `status` drive the outcome — do NOT
-  // bail on !res.ok (that would turn a valid 410 "expired" into an error).
-  let raw: unknown = null;
-  try {
-    raw = await res.json();
-  } catch {
-    raw = null;
-  }
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-  if (raw && typeof raw === 'object') {
-    const status = String((raw as Record<string, unknown>).status ?? '').toLowerCase();
-    if (status === 'error') {
-      throw new BackendError('Sharing service reported an error.', 502);
+      const res = await fetch(url.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
+        cache: 'no-store',
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      let raw: unknown = null;
+      try {
+        raw = await res.json();
+      } catch {
+        raw = null;
+      }
+
+      if (raw && typeof raw === 'object') {
+        const status = String((raw as Record<string, unknown>).status ?? '').toLowerCase();
+        if (status === 'error') {
+          if (attempt < maxRetries) {
+            await sleep(attempt * 300);
+            continue;
+          }
+          throw new BackendError('Sharing service reported an error.', 502);
+        }
+
+        // Newly created share might take a split-second to become visible
+        if (status.includes('not') && status.includes('found')) {
+          if (attempt < maxRetries) {
+            await sleep(attempt * 350);
+            continue;
+          }
+          return { metadata: emptyShare(token, 'not_found') };
+        }
+
+        return { metadata: normalizeShare(token, raw) };
+      }
+
+      if (res.status >= 500 && attempt < maxRetries) {
+        await sleep(attempt * 350);
+        continue;
+      }
+
+      if (res.status === 404) {
+        if (attempt < maxRetries) {
+          await sleep(attempt * 350);
+          continue;
+        }
+        return { metadata: emptyShare(token, 'not_found') };
+      }
+
+      if (attempt < maxRetries) {
+        await sleep(attempt * 350);
+        continue;
+      }
+
+      throw new BackendError(`Sharing service returned ${res.status}.`, 502);
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await sleep(attempt * 350);
+        continue;
+      }
     }
-    return { metadata: normalizeShare(token, raw) };
   }
 
-  // No parseable JSON body — infer from the HTTP status.
-  if (res.status === 404) return { metadata: emptyShare(token, 'not_found') };
-  throw new BackendError(`Sharing service returned ${res.status}.`, 502);
+  throw new BackendError('Unable to reach the sharing service.', 502, lastError);
 }
 
 export interface ViewOncePeekResult {
@@ -98,41 +136,82 @@ export interface ViewOncePeekResult {
   viewSeconds: number;
 }
 
-/** Non-consuming status check for View-Once share by token. Server-side only. */
-export async function peekViewOnce(token: string): Promise<ViewOncePeekResult> {
+/** Non-consuming status check for View-Once share by token with automatic retries. Server-side only. */
+export async function peekViewOnce(
+  token: string,
+  maxRetries = 3,
+): Promise<ViewOncePeekResult> {
   const cfg = getServerConfig();
   const url = new URL(
     `${cfg.functionsBase}/${cfg.shareFunction}/v/${encodeURIComponent(token)}`,
   );
   url.searchParams.set('format', 'json');
 
-  try {
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
-      cache: 'no-store',
-    });
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-    const json = await res.json();
-    // NOTE: this literal is a field whitelist — anything not named here is
-    // dropped. `viewSeconds` must stay listed or the gate silently loses the
-    // sender's time limit.
-    return {
-      status: json.status || (res.ok ? 'ready' : 'not_found'),
-      name: json.name ?? 'Document',
-      type: json.type ?? 'Document',
-      expiresAt: json.expiresAt ?? null,
-      message: json.message,
-      viewSeconds: normalizeViewSeconds(json.viewSeconds),
-    };
-  } catch (err) {
-    console.error('[view-once-peek] fetch failed', { token, err });
-    return {
-      status: 'error',
-      message: 'Unable to connect to sharing service.',
-      viewSeconds: 0,
-    };
+      const res = await fetch(url.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json', ...authHeaders(cfg.supabaseAnonKey) },
+        cache: 'no-store',
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      let json: Record<string, unknown> | null = null;
+      try {
+        json = (await res.json()) as Record<string, unknown>;
+      } catch {
+        json = null;
+      }
+
+      if (!json || res.status >= 500) {
+        if (attempt < maxRetries) {
+          await sleep(attempt * 350);
+          continue;
+        }
+        return {
+          status: 'error',
+          message: 'Unable to connect to sharing service.',
+          viewSeconds: 0,
+        };
+      }
+
+      const status = String(json.status || (res.ok ? 'ready' : 'not_found'));
+
+      if (status === 'not_found' && attempt < maxRetries) {
+        await sleep(attempt * 350);
+        continue;
+      }
+
+      return {
+        status: (json.status as ViewOncePeekResult['status']) || (res.ok ? 'ready' : 'not_found'),
+        name: (json.name as string) ?? 'Document',
+        type: (json.type as string) ?? 'Document',
+        expiresAt: (json.expiresAt as string) ?? null,
+        message: json.message as string | undefined,
+        viewSeconds: normalizeViewSeconds(json.viewSeconds as number | undefined),
+      };
+    } catch (err) {
+      if (attempt < maxRetries) {
+        await sleep(attempt * 350);
+        continue;
+      }
+      console.error('[view-once-peek] fetch failed', { token, err });
+      return {
+        status: 'error',
+        message: 'Unable to connect to sharing service.',
+        viewSeconds: 0,
+      };
+    }
   }
+
+  return {
+    status: 'error',
+    message: 'Unable to connect to sharing service.',
+    viewSeconds: 0,
+  };
 }
 
 /**
