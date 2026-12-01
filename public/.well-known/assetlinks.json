@@ -1,1 +1,16 @@
 
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nexgrid.ino",
+      "sha256_cert_fingerprints": [
+        "66:A5:9E:AF:EB:EB:3C:83:2A:2B:54:28:E9:49:C8:BE:4D:69:BD:EC:41:8D:5D:F5:38:82:F4:F5:F3:40:C5:4D"
+      ]
+    }
+  }
+]
+
